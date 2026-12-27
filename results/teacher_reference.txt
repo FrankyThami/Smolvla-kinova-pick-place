@@ -1,0 +1,55 @@
+﻿
+Opening the MuJoCo window ... (close the window to stop)
+
+episode 1/50  seed 1000: SUCCESS in 5.8 s
+episode 2/50  seed 1001: SUCCESS in 7.3 s
+episode 3/50  seed 1002: SUCCESS in 6.2 s
+episode 4/50  seed 1003: SUCCESS in 7.6 s
+episode 5/50  seed 1004: SUCCESS in 7.3 s
+episode 6/50  seed 1005: SUCCESS in 7.3 s
+episode 7/50  seed 1006: SUCCESS in 6.7 s
+episode 8/50  seed 1007: SUCCESS in 6.0 s
+episode 9/50  seed 1008: SUCCESS in 8.8 s
+episode 10/50  seed 1009: SUCCESS in 7.4 s
+episode 11/50  seed 1010: SUCCESS in 8.3 s
+episode 12/50  seed 1011: SUCCESS in 5.7 s
+episode 13/50  seed 1012: SUCCESS in 7.0 s
+episode 14/50  seed 1013: SUCCESS in 6.8 s
+episode 15/50  seed 1014: SUCCESS in 6.9 s
+episode 16/50  seed 1015: SUCCESS in 5.6 s
+episode 17/50  seed 1016: SUCCESS in 6.6 s
+episode 18/50  seed 1017: SUCCESS in 6.2 s
+episode 19/50  seed 1018: SUCCESS in 6.6 s
+episode 20/50  seed 1019: SUCCESS in 7.0 s
+episode 21/50  seed 1020: SUCCESS in 6.8 s
+episode 22/50  seed 1021: SUCCESS in 5.9 s
+episode 23/50  seed 1022: SUCCESS in 6.6 s
+episode 24/50  seed 1023: SUCCESS in 7.0 s
+episode 25/50  seed 1024: SUCCESS in 7.9 s
+episode 26/50  seed 1025: SUCCESS in 5.8 s
+episode 27/50  seed 1026: SUCCESS in 5.8 s
+episode 28/50  seed 1027: SUCCESS in 6.6 s
+episode 29/50  seed 1028: SUCCESS in 6.4 s
+episode 30/50  seed 1029: SUCCESS in 5.6 s
+episode 31/50  seed 1030: SUCCESS in 8.4 s
+episode 32/50  seed 1031: SUCCESS in 6.2 s
+episode 33/50  seed 1032: SUCCESS in 6.5 s
+episode 34/50  seed 1033: SUCCESS in 6.1 s
+episode 35/50  seed 1034: SUCCESS in 8.3 s
+episode 36/50  seed 1035: SUCCESS in 7.2 s
+episode 37/50  seed 1036: SUCCESS in 5.5 s
+episode 38/50  seed 1037: SUCCESS in 6.5 s
+episode 39/50  seed 1038: SUCCESS in 6.7 s
+episode 40/50  seed 1039: SUCCESS in 6.9 s
+episode 41/50  seed 1040: SUCCESS in 6.3 s
+episode 42/50  seed 1041: SUCCESS in 6.3 s
+episode 43/50  seed 1042: SUCCESS in 6.8 s
+episode 44/50  seed 1043: SUCCESS in 7.6 s
+episode 45/50  seed 1044: SUCCESS in 8.0 s
+episode 46/50  seed 1045: SUCCESS in 6.9 s
+episode 47/50  seed 1046: SUCCESS in 6.3 s
+episode 48/50  seed 1047: SUCCESS in 7.2 s
+episode 49/50  seed 1048: SUCCESS in 6.5 s
+episode 50/50  seed 1049: SUCCESS in 6.7 s
+
+Done: 50 of 50 successful.
