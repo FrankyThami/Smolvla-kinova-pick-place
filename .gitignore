@@ -10,3 +10,10 @@ wandb/
 *.mp4
 .vscode/
 desktop.ini
+
+# LaTeX build files
+*.aux
+*.bbl
+*.blg
+*.out
+*.synctex.gz

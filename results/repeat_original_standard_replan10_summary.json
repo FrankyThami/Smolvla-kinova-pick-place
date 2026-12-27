@@ -1,0 +1,29 @@
+{
+  "layout": "standard",
+  "replan_every": 10,
+  "policy": "smolvla",
+  "model_id": "outputs\\train_gen3_v2\\checkpoints\\010000\\pretrained_model",
+  "prompt": "pick the yellow cube and put it in the yellow box",
+  "episodes": 50,
+  "seeds": "1000..1049",
+  "time_limit_s": 30.0,
+  "successes": 27,
+  "success_rate": 0.54,
+  "success_rate_95ci": [
+    0.404,
+    0.67
+  ],
+  "completion_time_mean_s": 7.81,
+  "completion_time_median_s": 7.05,
+  "failure_modes": {
+    "reached the cube but never lifted it": 21,
+    "lifted the cube but did not put it in the box": 2
+  },
+  "placement_error_mean_m": 0.021,
+  "episodes_with_a_grasp_attempt": 50,
+  "episodes_with_a_retry": 0,
+  "retry_then_success": 0,
+  "grasp_attempts_mean": 1.0,
+  "replans_mean": 37.2,
+  "model_thinking_per_chunk_mean_s": 0.49
+}

@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite the article below."
+title: "SmolVLA pick-and-place on a simulated Kinova Gen3: code, results and figures"
+type: software
+authors:
+  - family-names: Induruwage
+    given-names: Thamindu Vishwajith
+repository-code: "https://github.com/FrankyThami/Smolvla-kinova-pick-place"
+date-released: "2026-12-27"
+keywords:
+  - vision-language-action models
+  - SmolVLA
+  - imitation learning
+  - robot manipulation
+  - MuJoCo
+  - Kinova Gen3
+preferred-citation:
+  type: article
+  title: "Narrow Success: What SmolVLA Learns from a Few Hundred Scripted Demonstrations on a Simulated Kinova Gen3"
+  authors:
+    - family-names: Induruwage
+      given-names: Thamindu Vishwajith
+  year: 2026
+  month: 12
+  url: "https://github.com/FrankyThami/Smolvla-kinova-pick-place/blob/main/paper/smolvla_kinova_article.pdf"

@@ -1,0 +1,368 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage{amsmath}
+\usepackage{microtype}
+\usepackage[a4paper,top=20mm,bottom=22mm,left=16mm,right=16mm,columnsep=7mm]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs,tabularx,array}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\urlstyle{same}
+
+\definecolor{link}{HTML}{1F3F7A}
+\hypersetup{colorlinks=true,allcolors=link,
+  pdftitle={Narrow Success: What SmolVLA Learns from a Few Hundred Scripted Demonstrations on a Simulated Kinova Gen3},
+  pdfauthor={Thamindu Vishwajith Induruwage}}
+\graphicspath{{figures/}}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{11pt plus 2pt minus 2pt}{4pt}
+\titlespacing*{\subsection}{0pt}{8pt plus 2pt minus 2pt}{3pt}
+\setlist{noitemsep,topsep=3pt,leftmargin=1.4em}
+\setlength{\bibsep}{2.5pt}
+\renewcommand{\bibfont}{\small}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[C]{\small\thepage}
+\fancyhead[R]{\small\itshape T. V. Induruwage}
+\fancyhead[L]{\small\itshape Narrow Success: SmolVLA on a Simulated Kinova Gen3}
+\renewcommand{\topfraction}{0.92}\renewcommand{\dbltopfraction}{0.92}
+\renewcommand{\textfraction}{0.06}\renewcommand{\dblfloatpagefraction}{0.75}
+\setcounter{dbltopnumber}{3}\setcounter{topnumber}{3}
+
+\begin{document}
+\twocolumn[{%
+\begin{center}
+{\LARGE\bfseries Narrow Success: What SmolVLA Learns from a Few Hundred\\[2pt] Scripted Demonstrations on a Simulated Kinova Gen3\par}
+\vspace{9pt}
+{\large Thamindu Vishwajith Induruwage\par}
+\vspace{2pt}
+{\normalsize Independent researcher, Sri Lanka\par}
+\vspace{2pt}
+{\normalsize December 2026\par}
+\vspace{9pt}
+\begin{minipage}{0.9\textwidth}
+\small\setlength{\parskip}{3pt}
+\textbf{Abstract.} Small vision-language-action (VLA) models promise robot control on ordinary computers, but a good score on familiar scenes does not show what a model has really learned. In this project I fine-tuned SmolVLA (450 million parameters) on one pick-and-place task with a simulated 7-joint Kinova Gen3 arm, using 100 to 200 scripted demonstrations and a laptop GPU with 4\,GB of memory. I then changed one part of the situation at a time. The pretrained model failed in all 50 test scenes. After fine-tuning on two mirrored layouts it solved 59 of 100 familiar scenes, and 62 of 100 when I repeated the test. Success fell to 24 of 100 with the objects in new positions, to 0 of 30 when a red cube was added to the table, and to 18 of 100 when the instruction was reworded without changing its meaning. A scripted controller solved 289 of the 290 test scenes, so the scenes themselves were not the problem. In most failures with new positions and new sentences, the gripper closed on empty air near the cube and the arm almost never tried again. The result is a working but narrow skill, tied to the scene and the sentence used in training. This is a preliminary study: it was done in simulation only, each model was trained once, and the causes I suggest are hypotheses.
+
+\textbf{Keywords:} vision-language-action models, SmolVLA, imitation learning, robot manipulation, generalisation, MuJoCo, Kinova Gen3
+\end{minipage}
+\end{center}
+\vspace{10pt}
+}]
+\thispagestyle{plain}
+
+\section{Introduction}
+Vision-language-action models take camera images and a written instruction and return robot movements. Well-known open models are large. OpenVLA, for example, has 7 billion parameters \cite{kim2024openvla}. SmolVLA has about 450 million and was designed to be trained on a single GPU \cite{shukor2025smolvla}. This makes it attractive for students and hobbyists who have a laptop but no robot arm, which was my own situation when I started this project.
+
+My first fine-tuned model looked promising, solving up to 36 of 50 test scenes. Then I swapped the sides of the cube and the box, and the same model solved none. That result changed the project. A success rate measured on scenes like the training scenes cannot separate a robot that finds the cube named in the sentence from a robot that repeats a familiar motion. I wanted to know which one I had.
+
+This article therefore asks two questions:
+\begin{enumerate}
+\item Can SmolVLA learn a pick-and-place task on a robot it was not pretrained on, from a few hundred scripted demonstrations and a 4\,GB GPU?
+\item Does the learned skill survive a change of position, a new object in view, or a different sentence?
+\end{enumerate}
+
+The contributions are:
+\begin{itemize}
+\item a public simulation pipeline that connects SmolVLA to a 7-joint Kinova Gen3, with demonstrations, training and evaluation;
+\item controlled tests on fixed scenes, with confidence intervals and all negative results included;
+\item a failure analysis that separates \emph{not reaching} the cube from \emph{reaching it and missing the grasp}.
+\end{itemize}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{scene_setup.png}
+\caption{The simulated workspace, rendered from the project's own scene files (test scene 1000). (a) The arm, the cube and the box. (b, c) The two camera views that SmolVLA receives. They are shown here at higher resolution than the $256\times256$ images used by the model.}
+\label{fig:setup}
+\end{figure*}
+
+\section{Related Work}
+\textbf{SmolVLA on low-cost arms.} Shukor et al.\ \cite{shukor2025smolvla} fine-tuned SmolVLA with 50 demonstrations per real-world task and reported 90\% success on trained positions and 50\% on new ones with an SO-101 arm. The study closest to mine is by Cowling \cite{cowling2026}, who trained four policies on 12 to 200 demonstrations of a real pick-and-place task. SmolVLA peaked at 21 successes in 40 trials with 50 demonstrations, and its results differed between training seeds.
+
+\textbf{Shortcut learning.} Xing et al.\ \cite{xing2025shortcut} showed that robot policies can rely on task-irrelevant cues when each part of a dataset has little variety, and that badly combined variety can make this worse. Zhang et al.\ \cite{zhang2026seeing} found that VLA models often reach for the place where an object stood during training, even after it has been moved. In earlier work on object localisation, Tobin et al.\ \cite{tobin2017domain} randomised simulated scenes. When they left distractor objects out of training, the position error on images with distractors rose from 1.8\,cm to 7.2\,cm.
+
+\textbf{Changing the instruction.} Reports differ. Zhou et al.\ \cite{zhou2025liberopro} found models that performed almost the same motion when the instruction was replaced by meaningless characters. Arora et al.\ \cite{arora2026cobovla} found the opposite weakness in SmolVLA, whose success on a simulated benchmark fell from 83\% to 8\% when the instructions were paraphrased.
+
+\textbf{Learning to recover.} Ross et al.\ \cite{ross2011dagger} explained why imitation is fragile: after one mistake, the robot can meet situations that the expert never showed, and the errors build up. Hu et al.\ \cite{hu2025rac} added human recovery and correction data to clean demonstrations and improved success on long manipulation tasks more than further clean demonstrations did.
+
+A different way to use language is Code as Policies \cite{liang2022code}, where a language model writes robot programs that call perception and control functions. SmolVLA instead learns movements directly from demonstrations, which is the approach studied here.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.93\textwidth]{pipeline.pdf}
+\caption{Overview of the pipeline. Green: data collection and training, done once per round. Blue: the closed loop that runs in every test episode. The positions of the cube and the box are never given to SmolVLA.}
+\label{fig:pipeline}
+\end{figure*}
+
+\section{Method}
+\subsection{Scene and robot}
+I built the scene (Fig.~\ref{fig:setup}) in MuJoCo 3.16 \cite{mujoco} with robot models from MuJoCo Menagerie \cite{menagerie}. It contains a 7-joint Kinova Gen3 arm with a Robotiq 2F-85 gripper, a table, a 4\,cm yellow cube and a yellow box with a 15\,cm opening. The cube is turned by a random angle of up to $45^\circ$. A front camera and a wrist camera each give $256\times256$ pixel images. The physics runs at 500\,Hz and the controller at 20\,Hz. Fig.~\ref{fig:pipeline} shows the whole pipeline.
+
+\subsection{Connecting SmolVLA to the Gen3}
+The pretrained SmolVLA expects the state and action of an SO-100 arm, which are six numbers: five joints and a gripper. The Gen3 needs eight. I wrote an adapter that maps the five SO-100 joints to Gen3 joints 1, 2, 4, 6 and 7, and holds joints 3 and 5 at their starting angles. For a predicted joint value $a_j$ in degrees, the target of joint $j$ is
+\begin{equation}
+q_j^{*}=q_{0,j}+\frac{\pi}{180}\,a_j ,
+\end{equation}
+where $q_{0,j}$ is the starting angle. The command sent to the arm is limited to a change of 0.1\,rad per control step:
+\begin{equation}
+q_j^{\mathrm{cmd}}=q_j+\min\!\big(\max(q_j^{*}-q_j,\,-0.1),\,0.1\big).
+\end{equation}
+
+SmolVLA predicts 50 future actions at a time. I tested two settings: carrying out all 50 before planning again (\emph{re-plan 50}), and planning again after every 10 (\emph{re-plan 10}).
+
+\subsection{Demonstrations}
+A scripted teacher recorded all demonstrations. It is told the true positions and moves the gripper above the cube, down, closes, lifts, carries the cube over the box and lets go. The joint angles come from damped least-squares inverse kinematics, which repeats the step
+\begin{equation}
+\Delta q=J^{\top}\big(JJ^{\top}+\lambda I\big)^{-1}e ,
+\end{equation}
+where $J$ is the Jacobian of the five moving joints, $e$ is the position and orientation error, and $\lambda=10^{-5}$. To make the demonstrations less identical, the teacher adds a small random offset to the grasp (3\,mm standard deviation in each direction) and varies its speed, moving up to 30\% slower.
+
+Only successful demonstrations were kept, so the data contain \emph{no missed grasps and no second attempts}. Every demonstration used the same sentence: ``pick the yellow cube and put it in the yellow box''. Table~\ref{tab:rounds} lists the two training rounds.
+
+\begin{table}[t]
+\centering\small
+\caption{The two training rounds. Both used 10,000 steps.}
+\label{tab:rounds}
+\begin{tabularx}{\columnwidth}{@{}lLL@{}}
+\toprule
+& Round 1 & Round 2\\
+\midrule
+Demonstrations & 100 & 200\\
+Frames & 14,036 & 28,191\\
+Layout & Cube right, box left & Same, but every second scene mirrored\\
+Passes over data & about 5.7 & about 2.8\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Training}
+Both rounds started from the public \texttt{smolvla\_base} model and used LeRobot 0.6.1 \cite{lerobot} with a batch size of 8 and a learning rate of $10^{-4}$. Only the action part of the model was trained, while the vision-language part stayed frozen. Each round took about two hours on an RTX 3050 Ti laptop GPU with 4\,GB of memory.
+
+\subsection{Tests}
+Tests A to D use the Round 2 model with re-plan 10. Table~\ref{tab:tests} explains what each one changes, and Fig.~\ref{fig:positions} shows the starting positions.
+
+Test D3 is a control. A sentence with no link to the task shows what the robot does when the words give it no useful information, so any success must come from the images and the joint state.
+
+\begin{table}[t]
+\centering\small
+\caption{Tests of the Round 2 model. ``Original'' is the training sentence. Test D uses 50 standard and 50 mirrored scenes.}
+\label{tab:tests}
+\begin{tabularx}{\columnwidth}{@{}l@{\hspace{6pt}}L@{\hspace{6pt}}L@{\hspace{6pt}}r@{}}
+\toprule
+Test & What changes & Sentence & Scenes\\
+\midrule
+A & Five new layouts & Original & $5\times20$\\
+B & Red cube added 10--18\,cm from the yellow one & Original & 30\\
+Control & Red cube added far from the task & Original & 30\\
+C & Same scenes as B & ``pick the red cube and put it in the yellow box'' & 30\\
+D1 & Sentence: same task, reworded & ``place the yellow cube inside the yellow box'' & 100\\
+D2 & Sentence: different task & ``push the yellow cube off the table'' & 100\\
+D3 & Sentence: unrelated & ``sing a happy song'' & 100\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{start_positions.pdf}
+\caption{Starting positions seen from above, with one mark per scene. The robot base is at zero and the shaded zones are those used in training. Test D uses the training zones and is not shown.}
+\label{fig:positions}
+\end{figure*}
+
+\subsection{Evaluation}
+Every test uses fixed random seeds that never overlap with the training seeds, so different conditions can be compared on the same scenes. An episode ends after 30\,s of simulated time. It counts as a success when the cube rests inside the box and the gripper has let go of it for half a second. I used the same rule for D2 and D3, although their sentences do not ask for it.
+
+Each failed episode falls into one class:
+\begin{itemize}
+\item \textbf{Barely moved:} the hand stayed within 10\,cm of its starting point.
+\item \textbf{Never reached:} the hand never came within 6\,cm of the cube.
+\item \textbf{Reached, never lifted:} the cube never rose by 3\,cm.
+\item \textbf{Lifted, not placed:} the cube was lifted but did not end in the box.
+\end{itemize}
+
+For $k$ successes in $n$ scenes I report $\hat p=k/n$ with the 95\% Wilson interval
+\begin{equation}
+\frac{\hat p+\frac{z^2}{2n}\pm z\sqrt{\frac{\hat p(1-\hat p)}{n}+\frac{z^2}{4n^2}}}{1+\frac{z^2}{n}},\qquad z=1.96 .
+\end{equation}
+Comparisons use Fisher's exact test, without correction for multiple tests.
+
+\section{Results}
+Fig.~\ref{fig:all} gives the result of every test. The fine-tuned model works on familiar scenes and loses most of its success when the positions, the objects or the sentence change.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.93\textwidth]{all_tests.pdf}
+\caption{Success falls when anything changes. (a) Success rate with 95\% Wilson interval; the numbers are successes out of scenes. (b) How the episodes ended. New situations and new sentences were tested with re-plan 10.}
+\label{fig:all}
+\end{figure*}
+
+\subsection{The scenes can be solved}
+Before judging the model, I checked that the scenes are possible. The scripted teacher, which knows the true positions, solved all 50 standard and all 50 mirrored scenes, all 100 scenes of Test A, all 60 scenes of Test B and the control, and 29 of the 30 scenes of Test C. It needed 6.8\,s on average in the standard scenes. Low scores in the next sections therefore come from the model and not from impossible scenes.
+
+\subsection{Fine-tuning works on familiar scenes}
+The pretrained SmolVLA solved 0 of 50 scenes and barely moved. After Round 1, the model solved 29 of 50 scenes with re-plan 50 and 36 of 50 with re-plan 10. Fig.~\ref{fig:strip}a shows a successful episode.
+
+The Round 1 model had learned only one layout. With the cube and the box mirrored it solved 0 of 50 scenes (re-plan 50), and in 43 of them the hand never reached the cube.
+
+The Round 2 model, trained on both layouts, solved 30 of 50 mirrored scenes at the same setting ($p=3\times10^{-12}$). With re-plan 10 it solved 59 of 100 scenes across both layouts. I repeated this test two months later on the same scenes and got 62 of 100 ($p=0.77$). The totals agree, but the outcome changed in 35 of the 100 individual scenes, because SmolVLA samples its actions with random noise. Single episodes should therefore not be over-interpreted.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{footage_success_and_miss.png}
+\caption{Simulation footage of the Round 2 model with the original sentence. The small pictures show the wrist camera. (a) A successful episode. (b) A typical failure: the gripper closes beside the cube, lifts nothing, moves to the box and stays there until the time limit. The episodes were filmed separately from the counted tests.}
+\label{fig:strip}
+\end{figure*}
+
+\subsection{New positions (Test A)}
+Moving the cube and the box to new positions reduced success to 24 of 100 ($p=8\times10^{-7}$ against 59 of 100). Table~\ref{tab:testa} shows the five layouts.
+
+\begin{table}[t]
+\centering\small
+\caption{Test A by layout, 20 scenes each. With so few scenes the layouts cannot be ranked. One more episode (A2) lifted the cube but did not place it.}
+\label{tab:testa}
+\begin{tabularx}{\columnwidth}{@{}lXXX@{}}
+\toprule
+Layout & Success & Never reached & Reached, not lifted\\
+\midrule
+A1: cube near centre line & 3/20 & 11 & 6\\
+A2: box near centre line & 6/20 & 0 & 13\\
+A3: both on one side & 6/20 & 1 & 13\\
+A4: farther away & 5/20 & 2 & 13\\
+A5: closer & 4/20 & 6 & 10\\
+\midrule
+All & 24/100 & 20 & 55\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+When the cube started in a zone used in training and only the box was somewhere new (A2, A3), the hand failed to reach the cube in 1 of 40 scenes. When the cube itself started somewhere new (A1, A4, A5), this happened in 19 of 60. I made this grouping after seeing the data, so it is an observation and not a planned test.
+
+\subsection{A new object in view (Tests B and C)}
+Adding a red cube stopped the model completely. With the red cube near the yellow one it solved 0 of 30 scenes, against 16 of 30 in the same scenes without it ($p=2\times10^{-6}$).
+
+Distance did not help. With the red cube far from the task, the model again solved 0 of 30, and the hand never reached the yellow cube in 28 of them. The arm, the yellow cube and the box started exactly as before, so the main change was in the camera image.
+
+Told to pick the red cube (Test C), the model solved 0 of 30. It touched the yellow cube first in 16 scenes and the red cube first in 3. In 5 scenes it lifted the yellow cube, and it never lifted the red one.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{footage_same_scene.png}
+\caption{The same scene under six conditions, seen by the front camera. These are recordings of counted test episodes (seed 1000). Only the original sentence with no red cube ends in success. This scene is an example; the counts are in Fig.~\ref{fig:all}.}
+\label{fig:same}
+\end{figure*}
+
+\subsection{A new sentence (Test D)}
+Changing only the sentence was enough to remove most of the success (Table~\ref{tab:testd}). Each new sentence is far below the original one, in both the first run and the repeat (all $p<10^{-8}$). Fig.~\ref{fig:same} shows one scene under all conditions.
+
+\begin{table}[t]
+\centering\small
+\caption{Results by sentence, 100 scenes each: 50 with the cube on the right and 50 with the cube on the left.}
+\label{tab:testd}
+\setlength{\tabcolsep}{4pt}\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lcccc@{}}
+\toprule
+Sentence & Right & Left & Total (95\% CI) & Never reached\\
+\midrule
+Original, run 1 & 28 & 31 & 59 (49--68) & 0\\
+Original, run 2 & 27 & 35 & 62 (52--71) & 0\\
+D1: reworded & 8 & 10 & 18 (12--27) & 21\\
+D2: different task & 7 & 5 & 12 (7--20) & 23\\
+D3: unrelated & 0 & 4 & 4 (2--10) & 51\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+The model did not follow the new meaning. Told to push the cube off the table, it still placed the cube in the box 12 times. A sentence with the same meaning and one asking for a different task gave similar results (18 against 12, $p=0.32$).
+
+The four successes with ``sing a happy song'' do not mean that the model understood it. The images still showed a familiar scene, and in all 100 of these episodes the hand moved more than 20\,cm, as if starting the trained task. All four successes had the cube on the left, in scenes that the model had also solved with the original sentence. With this sentence, 43 of the 51 ``never reached'' episodes had the cube on the right. I cannot explain this difference.
+
+\section{Failure Analysis}
+\textbf{Reaching is reliable, grasping is not.} In all 200 familiar scenes run with the Round 2 model and re-plan 10, the hand reached the cube, yet only 121 ended with the cube in the box.
+
+\textbf{Failed grasps close on empty air.} When the gripper holds the cube, the cube's width stops the fingers at a closure of about 0.56. In Test A, 54 of the 55 ``reached, never lifted'' episodes had a peak closure of 0.95 or more, so nothing was held. The same was true for 167 of 168 such episodes in Test D (Fig.~\ref{fig:grasp}).
+
+\textbf{The misses are small.} In Test A the hand came within 0.9\,cm of the cube on average in successful episodes, and within 3.3\,cm in failed grasps.
+
+\textbf{The model does not try again.} It made a second grasp attempt in 2 of the 100 episodes of Test A and in none of the 300 episodes of Test D. Fig.~\ref{fig:strip}b shows what happens instead.
+
+\textbf{Unfamiliar situations change the kind of failure.} In familiar scenes almost every failure is a missed grasp. As the situation becomes less familiar, more episodes end without the hand reaching the cube at all (Fig.~\ref{fig:all}b).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{grasp_diagnostic.pdf}
+\caption{Failed grasps close on empty air. Each mark is one episode, and many overlap. Shaded area: the hand never came within 6\,cm of the cube.}
+\label{fig:grasp}
+\end{figure*}
+
+\section{Discussion}
+\textbf{The model learned a routine, not a general skill.} A success rate of about 60\% looked like progress until the situation changed. New positions, a new object and new words each removed most or all of the success. One explanation fits all three: every demonstration showed one kind of scene with one sentence, so anything else was unfamiliar. This is a hypothesis, but it agrees with the link between low variety and shortcuts reported by Xing et al.\ \cite{xing2025shortcut}, and with the effect of missing distractors reported by Tobin et al.\ \cite{tobin2017domain}.
+
+\textbf{The sentence matters, but not through its meaning.} I expected the model to ignore the sentence, because it had only ever seen one. I was wrong. Changing the sentence alone reduced success from about 60\% to 18\% or less. The model also gave no sign of understanding it, since a sentence with the same meaning did little better than one asking for a different task. This matches the large drop that Arora et al.\ \cite{arora2026cobovla} reported for SmolVLA. It differs from Zhou et al.\ \cite{zhou2025liberopro}, whose models repeated the same motion when the instruction was meaningless.
+
+\textbf{This changes how Test C should be read.} The red-cube instruction was also a new sentence. The failure in Test C therefore mixes two changes, the new object and the new words, and cannot be blamed on the colour word alone.
+
+\textbf{Mirrored demonstrations fixed the case they covered.} They raised success on the mirrored layout from 0 to 30 of 50, but new positions still gave only 24 of 100. Adding examples of one missing case may repair that case without producing a general skill.
+
+\begin{table*}[t]
+\centering\small
+\caption{Planned experiments for the second stage.}
+\label{tab:future}
+\begin{tabularx}{\textwidth}{@{}LLL@{}}
+\toprule
+Hypothesis & Experiment & Supported if\\
+\midrule
+Varied positions teach a more general skill than mirrored ones & Train on random positions and on mirrored positions, with one table zone kept out of both & Random positions give higher success in the unseen zone\\
+\addlinespace
+Missing recovery examples explain the missing second attempts & Replace some clean demonstrations with recoveries that start after a missed grasp & The model tries again more often, and success rises\\
+\addlinespace
+One training sentence causes the sensitivity to wording & Record the same task with many wordings & Success holds for wordings not used in training\\
+\addlinespace
+Any unfamiliar object disturbs the model & Replace the red cube with other colours and shapes & All of them reduce success, not only red\\
+\addlinespace
+The grasp is under-trained & Test the saved checkpoints and train for 20,000 steps & Success is still rising at 10,000 steps\\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\textbf{Two problems may need two solutions.} More varied demonstrations might help the hand reach a cube in a new place. More clean demonstrations might also reduce the misses: in Cowling's study \cite{cowling2026}, SmolVLA's first grasp was on target in 3 of 18 attempts with 12 demonstrations and in 17 of 20 with 200. But my teacher never misses, so the data contain no example of what to do after a miss. This is the situation that Ross et al.\ \cite{ross2011dagger} described, and recovery demonstrations like those of Hu et al.\ \cite{hu2025rac} are a natural next step. I have not tested either idea.
+
+\section{Limitations}
+\begin{itemize}
+\item \textbf{Simulation only.} Transfer to a real robot was not tested.
+\item \textbf{One training run per round.} Variation between training runs was not measured, and it can be large for SmolVLA \cite{cowling2026}.
+\item \textbf{Mirroring and data size changed together.} Round 2 added the mirrored layout and also doubled the demonstrations, so the two effects are not separated.
+\item \textbf{No comparison with random positions.} I did not test whether randomised demonstrations work better than mirrored ones.
+\item \textbf{One training sentence.} The results do not show whether SmolVLA can use language when it is trained on many sentences.
+\item \textbf{Few test sentences.} Test D has one example of each kind of sentence, so other wordings may give different results.
+\item \textbf{Small samples.} Tests with 20 to 30 scenes have wide confidence intervals.
+\item \textbf{Approximate failure measures.} Reaching and grasping are judged by distance thresholds, and the closest distance is taken over the whole episode.
+\item \textbf{Thinking time is excluded.} Completion times are simulated and leave out about 0.5\,s of computation for each plan.
+\end{itemize}
+
+\section{Future Work}
+The next stage will test the suggested causes directly. Each comparison in Table~\ref{tab:future} should keep the number of demonstrations and training steps equal and repeat the training at least three times.
+
+Security is a further question. B\"uhler and Schutera \cite{buhler2026imperio} reported that three poisoned episodes with a trigger word, alongside 320 clean ones, were enough to stop SmolVLA from completing its task whenever the word appeared.
+
+\section{Conclusion}
+SmolVLA can be fine-tuned on a 4\,GB laptop GPU to perform a pick-and-place task on a simulated robot it was not pretrained on. With 200 scripted demonstrations it solved about 60\% of familiar scenes.
+
+That success was narrow. It dropped to 24\% with new positions, to 18\% with a reworded instruction and to zero with an unfamiliar object in view. Most missed grasps were only a few centimetres off, and the model almost never tried again.
+
+The practical lesson for me is to report more than the success rate on familiar scenes. Moving the objects, adding one object and rewording the sentence took hours, not weeks, and showed what the first number had hidden.
+
+\section*{Data and Code Availability}
+The code, the scene files, the result of every episode and short video clips are available in the project repository \cite{induruwage2026repo}. The trained weights and the demonstration datasets are not included because of their size, but the repository contains the commands to recreate them.
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\end{document}

@@ -1,0 +1,28 @@
+\documentclass[10pt,border=2pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{ink}{HTML}{1F3F7A}\definecolor{soft}{HTML}{EEF3F9}
+\definecolor{teach}{HTML}{1B7F4B}\definecolor{softg}{HTML}{EAF5EF}
+\begin{document}
+\begin{tikzpicture}[font=\footnotesize,>={Latex[length=2mm]},
+ box/.style={draw=ink,fill=soft,rounded corners=1.5pt,align=center,text width=32mm,minimum height=13mm,inner sep=2pt},
+ tbox/.style={box,draw=teach,fill=softg},
+ sec/.style={font=\footnotesize\bfseries,anchor=east}]
+ \node[tbox] (scene) {\textbf{MuJoCo scene}\\Gen3 arm, gripper,\\cube, box, two cameras};
+ \node[tbox,right=7mm of scene] (teacher) {\textbf{Scripted teacher}\\is told the true positions,\\plans the motion (IK)};
+ \node[tbox,right=7mm of teacher] (demo) {\textbf{Demonstrations}\\100 or 200 episodes,\\one sentence};
+ \node[tbox,right=7mm of demo] (train) {\textbf{Fine-tuning}\\10{,}000 steps, batch 8,\\action expert only};
+ \draw[->] (scene)--(teacher); \draw[->] (teacher)--(demo); \draw[->] (demo)--(train);
+ \node[sec] at ($(scene.west)+(-2mm,0)$) {Teach};
+ \node[box,below=13mm of scene] (obs) {\textbf{Inputs}\\two images, joint state,\\one sentence};
+ \node[box,right=7mm of obs] (vla) {\textbf{SmolVLA}\\predicts 50 actions\\of six numbers each};
+ \node[box,right=7mm of vla] (adapter) {\textbf{Adapter}\\six numbers (SO-100)\\to eight (Gen3)};
+ \node[box,right=7mm of adapter] (sim) {\textbf{Simulation}\\control at 20\,Hz,\\30\,s limit};
+ \draw[->] (obs)--(vla); \draw[->] (vla)--(adapter); \draw[->] (adapter)--(sim);
+ \node[sec] at ($(obs.west)+(-2mm,0)$) {Run};
+ \draw[->,ink,thick] (train.south) -- ++(0,-6mm) -| node[pos=.25,above,font=\scriptsize]{fine-tuned weights} (vla.north);
+ \draw[->] (sim.south) -- ++(0,-5mm) -| node[pos=.25,below,font=\scriptsize]{new images and joint state; a new plan after every 10 or 50 steps} (obs.south);
+\end{tikzpicture}
+\end{document}

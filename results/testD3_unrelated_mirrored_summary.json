@@ -1,0 +1,29 @@
+{
+  "layout": "mirrored",
+  "replan_every": 10,
+  "policy": "smolvla",
+  "model_id": "outputs\\train_gen3_v2\\checkpoints\\010000\\pretrained_model",
+  "prompt": "sing a happy song",
+  "episodes": 50,
+  "seeds": "1000..1049",
+  "time_limit_s": 30.0,
+  "successes": 4,
+  "success_rate": 0.08,
+  "success_rate_95ci": [
+    0.032,
+    0.188
+  ],
+  "completion_time_mean_s": 5.42,
+  "completion_time_median_s": 5.5,
+  "failure_modes": {
+    "reached the cube but never lifted it": 38,
+    "never reached the cube": 8
+  },
+  "placement_error_mean_m": 0.044,
+  "episodes_with_a_grasp_attempt": 47,
+  "episodes_with_a_retry": 0,
+  "retry_then_success": 0,
+  "grasp_attempts_mean": 0.94,
+  "replans_mean": 57.1,
+  "model_thinking_per_chunk_mean_s": 0.47
+}

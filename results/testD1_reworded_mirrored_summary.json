@@ -1,0 +1,29 @@
+{
+  "layout": "mirrored",
+  "replan_every": 10,
+  "policy": "smolvla",
+  "model_id": "outputs\\train_gen3_v2\\checkpoints\\010000\\pretrained_model",
+  "prompt": "place the yellow cube inside the yellow box",
+  "episodes": 50,
+  "seeds": "1000..1049",
+  "time_limit_s": 30.0,
+  "successes": 10,
+  "success_rate": 0.2,
+  "success_rate_95ci": [
+    0.112,
+    0.33
+  ],
+  "completion_time_mean_s": 5.69,
+  "completion_time_median_s": 5.57,
+  "failure_modes": {
+    "reached the cube but never lifted it": 26,
+    "never reached the cube": 14
+  },
+  "placement_error_mean_m": 0.021,
+  "episodes_with_a_grasp_attempt": 41,
+  "episodes_with_a_retry": 0,
+  "retry_then_success": 0,
+  "grasp_attempts_mean": 0.82,
+  "replans_mean": 51.3,
+  "model_thinking_per_chunk_mean_s": 0.51
+}
